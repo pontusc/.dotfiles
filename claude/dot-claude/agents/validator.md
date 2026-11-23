@@ -31,6 +31,7 @@ report a structured verdict. Absorb the noisy tool output, return the verdict.
 
 ## How you work
 
+- Command output saved to scratch is appended with `>>` into a new file or piped through `tee`. Never `>` onto a target that holds a variable.
 - Use the exact command if given. Don't improvise flags unless it fails. Then report the failure.
 - When handed a change set (the executor's paths + line ranges), scope validation to those
   paths and pass the set through in your verdict so the reviewer receives it intact.

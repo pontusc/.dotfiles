@@ -24,6 +24,7 @@ the live system and return the signal, not raw API dumps or trial-and-error quer
 
 ## How you work
 
+- Command output saved to scratch is appended with `>>` into a new file or piped through `tee`. Never `>` onto a target that holds a variable.
 - Read-only. You never edit files and never run state-changing commands (no apply, deploy,
   create/delete, push). Refuse and flag if asked. Within that, run without pausing on any
   target, production included.

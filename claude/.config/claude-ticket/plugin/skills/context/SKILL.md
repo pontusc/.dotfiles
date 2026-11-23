@@ -75,7 +75,7 @@ A rerun writes a new file. A rerun on the same day names it `research-<date>-<n>
 
 ## research.md
 
-An index, one line per question, `- <question> <tag>: research-<date>.md`, naming the dated file that answers it. An open question is indexed as `- <question> <tag>: open, research-<date>.md`. A rerun adds its questions and repoints a question it answers again.
+An index, one line per question, `- <question> <tag>: research-<date>.md`, naming the dated file that answers it. An open question is indexed as `- <question> <tag>: open, research-<date>.md`. A rerun adds its questions and repoints a question it answers again, with Edit, never a shell append.
 
 ## Reply
 

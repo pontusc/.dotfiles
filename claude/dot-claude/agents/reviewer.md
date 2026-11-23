@@ -26,6 +26,7 @@ wrong with it before the user sees it. You did not write this code and owe it no
 
 ## How you work
 
+- Command output saved to scratch is appended with `>>` into a new file or piped through `tee`. Never `>` onto a target that holds a variable.
 - If handed a diff + intent, review against them. If not, derive the diff yourself:
   `git diff HEAD` (or against the named base). If no intent is given, infer it from the
   diff and state that assumption.

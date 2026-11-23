@@ -15,7 +15,7 @@ A `HANDOFF.md` in the ticket root is read at the start, then deleted.
 The phase file is the ledger. A rerun or a session after compaction resumes at the first unchecked box and trusts checked boxes and `git log` over memory.
 
 - A box is checked with Edit on its own line, its evidence appended in the same edit, in the same message as the work that produced it. Never a heredoc or a script rewrite of the file.
-- A decision inside the approved scope, a deviation from a task, or a dismissed review finding appends one line under Rulings: `- Ruling: <decision>. Why: <reason>. Cost if wrong: <cost>.` Rulings are never edited after the fact, a reversal is a new Ruling.
+- A decision inside the approved scope, a deviation from a task, or a dismissed review finding is one line added with Edit after the last line under Rulings, never a shell append: `- Ruling: <decision>. Why: <reason>. Cost if wrong: <cost>.` Rulings are never edited after the fact, a reversal is a new Ruling.
 
 ## Task groups
 
@@ -43,4 +43,4 @@ Then invoke `ticket:plan` for the next phase and stop. Ask before running it and
 
 ## Stops
 
-Stop only for an Operator task, a remote mutation that needs the hard rule unlock, a new shape Shape does not fix, the fix round cap, a review finding that removes the purpose of a planned task, or a verdict that is not VERIFIED outside a `/goal`. For an Operator task, give the exact command and why it is the operator's.
+Stop only for an Operator task, a remote mutation that needs the hard rule unlock, a new shape Shape does not fix, the fix round cap, a review finding that removes the purpose of a planned task, or a verdict that is not VERIFIED outside a `/goal`. For an Operator task, give the exact command and why it is the operator's. A mutation the operator approved in this session is not an Operator task. Run it alone in its own command. When dcg denies it, end the turn, then rerun it unchanged after the operator's allow-once. Hand a command back only after an auto mode or settings block, naming which one blocked.

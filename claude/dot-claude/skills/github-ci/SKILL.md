@@ -6,6 +6,7 @@ user-invocable: false
 
 # GitHub Actions
 
+- A new workflow gets one empty line between jobs and between steps. In an existing file, match its spacing.
 - `runs-on: ubuntu-latest` for GitHub-hosted runners. Pin a version like `ubuntu-24.04` only for self-hosted runners or a job needing a fixed toolchain.
 - `concurrency:` with `group: ${{ github.workflow }}-${{ github.ref }}` and `cancel-in-progress: true` for CI, `false` for deploy and release jobs, since cancelling mid-deploy can leave infra half-applied.
 - Declare `permissions:` at workflow or job level, starting from `permissions: {}`.

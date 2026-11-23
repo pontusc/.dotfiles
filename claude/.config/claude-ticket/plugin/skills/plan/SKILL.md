@@ -11,7 +11,7 @@ Read `spec.md`, `spec-context.md`, `research.md` and the dated research files it
 
 A phase is detailed only after the previous one is done and its outcome is recorded in its phase file and `plan.md`. When `plan.md` exists, read it and the newest `phase-N.md`. Record the outcome of the finished phase if it is missing, then write the next phase file, revising the later goals when the outcome changed them. The newest phase file's outcome must carry everything the next phase needs, so an earlier phase file is read only when that outcome points at it. Ask before rewriting a phase file that already exists.
 
-Both files are written once and then changed line by line with Edit. Every placeholder line stays in place so a change is an edit of that line. A revised goal or note is an edit of its own lines, never a rewrite of the file.
+Both files are written once and then changed line by line with Edit, never a heredoc, a shell append or a script. Every placeholder line stays in place so a change is an edit of that line. A revised goal or note is an edit of its own lines, never a rewrite of the file.
 
 Before the first phase file of a design that spans several files, workflows or modules, list the structure choices it makes, such as file split, workflow count and triggers, job and module boundaries, naming, each with a stated default, in one AskUserQuestion, and ask which the operator decides. The answers and the remaining defaults go under Shape in the phase file. A later phase reuses them and asks again only for a choice that is new.
 
@@ -89,8 +89,10 @@ A box is checked only with its evidence on the same line, appended after the tex
 
 Tasks never commit or push. A phase leaves its changes uncommitted for the operator to review, and a commit comes only from the operator or from their explicit approval.
 
+A phase ships from the ticket branch, the output of `git -C <worktree> branch --show-current`. Shape and Tasks never name or create a branch for the phase, and branch naming is not a structure choice.
+
 The phase being worked on has Goal, Notes and Outcome in `plan.md` and its own phase file. Every later phase has Goal, Notes and an Outcome of `None yet.`, and gains its phase file when its turn comes.
 
-Before presenting a phase file, a reviewer checks it against `spec.md`, `spec-context.md` and its own Shape. A task list several times the budget, a task that settles a structure choice Shape does not name, or a phase file over 400 lines, is a finding. Fix its findings first.
+Before presenting a phase file, a reviewer checks it against `spec.md`, `spec-context.md` and its own Shape. A task list several times the budget, a task that settles a structure choice Shape does not name, a task or Shape line that creates a branch for the phase, or a phase file over 400 lines, is a finding. Fix its findings first.
 
 When the operator invoked it, the reply ends with this line: Next step: the operator runs `/ticket:work`. Nothing runs until then.
