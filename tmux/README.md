@@ -61,8 +61,12 @@ one folded symlink.
   searches the archive.
 - **leader+s** picks another session: digits jump straight to a slot, letters fuzzy-find.
   Slots stick to a session for its lifetime and free up when it dies.
-- After a reboot, `resume` in a ticket root continues its claude with the flags it was
-  started with.
+- A ticket split by `/ticket:plan` gets one more claude window per subplan, placed after
+  `agent` and ahead of the repo windows. A subplan's worktrees sit in
+  `tickets/<session>/<subplan>/<repo>` on branch `KEY/<subplan>` and have no window of
+  their own, switch to them from the repo window. leader+X closes them with the ticket.
+- After a reboot, `resume` in a ticket root or a subplan directory continues its claude
+  with the flags it was started with.
 - `list` prints the discovered repos and the materialized sessions.
 - Cancelling any prompt (fzf abort, escape, ctrl-d) exits silently. Re-running the flow
   for an existing ticket attaches and fills in only what is missing.
@@ -116,6 +120,10 @@ worktree is not touched, and a missing source only warns.
   `plugin` as the `ticket` plugin. Loose files in a ticket root that is not archived are
   deleted by leader+X only after confirming, and a checkout that is not a live worktree
   window keeps the whole ticket root.
+- A directory in a ticket root that carries the `.claude` link is a subplan. Every
+  checkout in it is removed with the ticket, and the untagged window named after it is
+  its agent: renaming that window leaves it open on close and misplaces the next subplan
+  window.
 - The leader+T and leader+S bindings must stay `run-shell -b` into `flow`: a
   `display-popup` opened from inside another popup modifies the popup that is already up, so the picker and prompt
   popups have to be opened server-side, one after the other.

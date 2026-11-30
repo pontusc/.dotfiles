@@ -1,12 +1,14 @@
 ---
-name: ship
+name: pr
 description: Commit, push and open the PR for the ticket branch in each ticket worktree with changes, or in the repo the operator names, and rebase merge it when the operator asks.
 disable-model-invocation: true
 ---
 
-Typing `/ticket:ship` approves exactly the steps below, in each ticket worktree with uncommitted changes or commits ahead of `origin/HEAD`, or only in the ticket worktree the operator names. Nothing else.
+A ticket worktree here is a worktree directly in the current directory, the ticket root or a subplan directory. A subplan session never touches another subplan's worktrees or the ticket root's.
 
-The ticket branch is the output of `git -C <worktree> branch --show-current`. The target is the output of `git -C <worktree> symbolic-ref --short refs/remotes/origin/HEAD` without its `origin/` prefix. Never touch any other branch. Stop before any step unless the worktree sits under the ticket root and its branch starts with `<KEY>/`, KEY being the ticket directory name. A rebase or stash conflict stops and reports. Stage tracked changes only, untracked files stop and are listed for the operator.
+Typing `/ticket:pr` approves exactly the steps below, in each ticket worktree with uncommitted changes or commits ahead of `origin/HEAD`, or only in the ticket worktree the operator names. Nothing else.
+
+The ticket branch is the output of `git -C <worktree> branch --show-current`. The target is the output of `git -C <worktree> symbolic-ref --short refs/remotes/origin/HEAD` without its `origin/` prefix. Never touch any other branch. Stop before any step unless the worktree sits directly in the current directory and its branch starts with `<KEY>/`, KEY being the ticket root's name. A rebase or stash conflict stops and reports. Stage tracked changes only, untracked files stop and are listed for the operator.
 
 ## Per worktree
 

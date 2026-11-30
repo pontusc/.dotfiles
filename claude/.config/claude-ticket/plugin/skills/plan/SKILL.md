@@ -1,11 +1,11 @@
 ---
 name: plan
-description: Plan the work in spec.md as plan.md plus one phase-N.md per detailed phase, detailing only the next phase to work on. The operator starts the plan with /ticket:plan once the spec is reviewed, work invokes it for every later phase.
+description: Plan the work in spec.md as plan.md plus one phase-N.md per detailed phase, detailing only the next phase to work on, or split it into subplans that run in parallel sessions. The operator starts the plan with /ticket:plan once the spec is reviewed, work invokes it for every later phase.
 ---
 
 Without `plan.md`, run only when the user typed `/ticket:plan`, that is the sign the spec is reviewed. Invoked any other way, stop and say so.
 
-Read `spec.md`, `spec-context.md`, `research.md` and the dated research files it points to. Write `plan.md` beside them, and `phase-N.md` for the phase being detailed.
+Read `spec.md`, `spec-context.md`, `research.md` and the dated research files it points to. Write `plan.md` beside `spec.md`, and `phase-N.md` for the phase being detailed. In a subplan directory `spec.md` is the subplan's own, and `spec-context.md` and the research files are the ticket root's, one level up.
 
 `plan.md` is the index and stays short. Every phase has a goal, what it should accomplish on its own, stated in a few lines, and a few notes about what happens there, based on the phases before it. A finished phase also carries its outcome in one line. The full detail of a phase, its tasks, test, exit criteria and full outcome, lives in `phase-N.md` and is written only for the next phase to work on.
 
@@ -93,6 +93,41 @@ A phase ships from the ticket branch, the output of `git -C <worktree> branch --
 
 The phase being worked on has Goal, Notes and Outcome in `plan.md` and its own phase file. Every later phase has Goal, Notes and an Outcome of `None yet.`, and gains its phase file when its turn comes.
 
-Before presenting a phase file, a reviewer checks it against `spec.md`, `spec-context.md` and its own Shape. A task list several times the budget, a task that settles a structure choice Shape does not name, a task or Shape line that creates a branch for the phase, or a phase file over 400 lines, is a finding. Fix its findings first.
+Before presenting a phase file, a reviewer checks it against `spec.md`, `spec-context.md` and its own Shape. A task list several times the budget, a task that settles a structure choice Shape does not name, a task or Shape line that creates a branch for the phase, a Shape or task line that contradicts `spec.md` or adds behaviour it does not imply, or a phase file over 400 lines, is a finding. Fix its findings first.
 
-When the operator invoked it, the reply ends with this line: Next step: the operator runs `/ticket:work`. Nothing runs until then.
+When the operator invoked it, the reply ends with this line: Next step: the operator runs `/ticket:work`. Nothing runs until then. With subplans the line under Subplans replaces it.
+
+## Subplans
+
+The first plan of a ticket asks one AskUserQuestion before anything is written: a single plan, or the split you propose, naming each subplan, its end state and its repos. Propose a split only when every subplan reaches an end state of its own, the subplans can merge in any order, and no two share a state, root module or lockfile. Work that must land in order is phases of one plan, never subplans. A single plan follows the rest of this skill unchanged.
+
+With subplans:
+
+- A subplan name is lowercase letters, digits and hyphens, never a repo name, `agent`, or the part after `<KEY>/` of the branch the ticket root's worktrees are on. It names the subplan's directory in the ticket root, its branch `<KEY>/<name>` and its window.
+- `plan.md` in the ticket root is the index below. It has no phases and no phase files.
+- `<name>/spec.md` holds that subplan's share of `spec.md`, in the same sections. `spec-context.md` stays whole in the ticket root.
+- `<name>/plan.md` and `<name>/phase-1.md` follow the structure above, their headings carrying `<KEY> <name>` for `<KEY>`. Every subplan has its first phase detailed now, so its session only has to start work. The structure choices of all subplans go in one AskUserQuestion, and the reviewer checks every subplan.
+- Then each subplan is opened from the ticket root, one subplan per Bash call: `~/.config/tmux/workspace/main.py subplan <name> --repo <repo>`, `--repo` repeated for each repo the subplan changes. It cuts the worktrees under `<name>/` and opens the subplan's window. Never create a worktree or a branch any other way. A failure is reported, never worked around.
+- The reply ends with this line: Next step: the operator runs `/ticket:work` in each subplan window. Nothing runs until then.
+
+```markdown
+# <KEY> plan
+
+## Subplan <name>: <the end state of this subplan in a few words>
+
+### Goal
+
+<What this subplan accomplishes on its own, a few lines.>
+
+### Repos
+
+- <A repo the subplan changes.>
+
+### Outcome
+
+None yet.
+```
+
+Run again in a ticket root whose `plan.md` is the index, this skill adds or revises a subplan only when the operator asks for it, and never writes a phase there.
+
+The Outcome stays `None yet.` until the subplan's last phase is VERIFIED. A subplan session that learns a fact the research lacks writes it to the ticket root's research files.

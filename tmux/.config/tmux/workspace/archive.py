@@ -96,14 +96,24 @@ def queue(
         worktrees=worktrees,
     )
     _plan_path(job).write_text(json.dumps(asdict(plan)))
-    _notes_dir(job).mkdir()
-    for entry in ticket_root.iterdir():
-        if entry.name != layout.AGENT_CONFIG_LINK and not worktree.is_checkout(entry):
-            shutil.move(entry, _notes_dir(job) / entry.name)
+    _move_notes(ticket_root, _notes_dir(job))
     _transcripts_dir(job).mkdir()
     for project in _project_dirs(ticket_root):
         shutil.copytree(project, _transcripts_dir(job) / project.name, symlinks=True)
     return job
+
+
+def _move_notes(source: Path, target: Path) -> None:
+    """Move everything but checkouts, a subplan directory keeps its own in place."""
+    target.mkdir()
+    subplans = layout.subplans(source)
+    for entry in source.iterdir():
+        if entry.name == layout.AGENT_CONFIG_LINK or worktree.is_checkout(entry):
+            continue
+        if entry.name in subplans:
+            _move_notes(entry, target / entry.name)
+        else:
+            shutil.move(entry, target / entry.name)
 
 
 def schedule(job: Path) -> None:

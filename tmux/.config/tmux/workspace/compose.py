@@ -67,11 +67,12 @@ def _prepare_worktree(
     workspace_config: config.Config,
     branch: str,
     session: str,
+    subplan: str | None,
     progress: ui.Progress,
 ) -> _Resolved:
     work_root = workspace_config.settings.work_root
     repo_root = work_root / repo_name
-    path = worktree.path_for(work_root, session, repo_name)
+    path = worktree.path_for(work_root, session, repo_name, subplan)
     warnings: list[str] = []
     if path.is_dir():
         # The path is derived from the branch name, so an existing one is
@@ -110,6 +111,7 @@ def prepare_windows(
     workspace_config: config.Config,
     session_ticket: ticket.Ticket,
     session: str,
+    subplan: str | None = None,
 ) -> Prepared:
     """Resolve each repo to the path its window opens at, per-repo failures apart."""
     branch = session_ticket.branch
@@ -121,6 +123,7 @@ def prepare_windows(
                     workspace_config,
                     branch,
                     session,
+                    subplan,
                     progress,
                 ),
                 repos,

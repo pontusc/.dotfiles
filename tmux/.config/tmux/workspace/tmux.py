@@ -287,6 +287,24 @@ def new_window(session: str, name: str, cwd: Path) -> str:
     )
 
 
+def insert_window(after_window_id: str, name: str, cwd: Path) -> str:
+    """Add a window right after another, leaving the focus alone, returning its id."""
+    return _output_checked(
+        "new-window",
+        "-d",
+        "-a",
+        "-t",
+        after_window_id,
+        "-n",
+        name,
+        "-c",
+        str(cwd),
+        "-P",
+        "-F",
+        "#{window_id}",
+    )
+
+
 def focus_session(session: str) -> None:
     _run("switch-client", "-t", _session_target(session))
 

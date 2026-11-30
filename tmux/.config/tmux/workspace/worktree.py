@@ -54,8 +54,11 @@ def is_checkout(path: Path) -> bool:
     return (path / ".git").exists()
 
 
-def path_for(work_root: Path, session: str, repo_name: str) -> Path:
-    return ticket_dir(work_root, session) / repo_name
+def path_for(
+    work_root: Path, session: str, repo_name: str, subplan: str | None = None
+) -> Path:
+    root = ticket_dir(work_root, session)
+    return (root / subplan if subplan else root) / repo_name
 
 
 def main_repo_root(path: Path) -> Path | None:

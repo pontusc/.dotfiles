@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 Synthesize what the conversation has settled. Do not interview. A question still open goes under Open, never gets a guessed answer.
 
+In a subplan directory, stop: the spec belongs to the ticket root, and a subplan's `spec.md` comes from the plan skill.
+
 Write both files in the current directory. If either exists, show its first section and ask before overwriting.
 
 Both describe the destination, never the route. No steps, no ordering, no file paths, no code. A shape that encodes a decision more precisely than prose, such as a schema, a state machine or an interface, may appear inline, trimmed to the decision.

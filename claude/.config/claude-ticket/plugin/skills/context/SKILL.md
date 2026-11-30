@@ -3,7 +3,7 @@ name: context
 description: Gather the context for work in a ticket workspace, at the low, medium or high level the operator names. Use on the first prompt describing what to build or change, or when the user mentions the ticket or Linear.
 ---
 
-The Linear issue key is the name of the current directory. You read the issue, its comments and the prompt. Never read code or query a system yourself, agents answer everything else, except where the level below says otherwise.
+The Linear issue key is the name of the ticket root. In a subplan directory the research files are still the ticket root's, `../research.md` and the dated files beside it, a `code <repo>` question is answered from the subplan's own worktree, and the fetch covers the subplan's worktrees. You read the issue, its comments and the prompt. Never read code or query a system yourself, agents answer everything else, except where the level below says otherwise.
 
 ## Level
 

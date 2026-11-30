@@ -25,6 +25,24 @@ def is_ticket_root(path: Path) -> bool:
     return link.is_symlink() and link.resolve() == AGENT_CONFIG_DIR.resolve()
 
 
+def subplans(ticket_root: Path) -> list[str]:
+    """The subplan directories of a ticket root, each carries the agent config link."""
+    if not ticket_root.is_dir():
+        return []
+    return sorted(
+        entry.name
+        for entry in ticket_root.iterdir()
+        if entry.is_dir() and not entry.is_symlink() and is_ticket_root(entry)
+    )
+
+
+def agent_name(directory: Path) -> str:
+    """The claude session name of a ticket root or of a subplan directory in one."""
+    if is_ticket_root(directory.parent):
+        return f"{directory.parent.name}-{directory.name}"
+    return directory.name
+
+
 def claude_command(
     session_name: str, *, ticket_plugin: bool = False, resume: bool = False
 ) -> list[str]:
@@ -60,7 +78,7 @@ def arrange_side(window_id: str, cwd: Path, command: str) -> None:
 def start_agent(
     window_id: str, session: str, cwd: Path, *, ticket_plugin: bool
 ) -> None:
-    """The session's single agent beside a terminal, in the ticket directory."""
+    """An agent beside a terminal, in the ticket directory or a subplan's."""
     arrange_side(
         window_id, cwd, shlex.join(claude_command(session, ticket_plugin=ticket_plugin))
     )

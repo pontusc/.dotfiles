@@ -43,6 +43,15 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("add", help="add a discovered repo to the current session")
 
+    subplan = subparsers.add_parser(
+        "subplan",
+        help="give a subplan its worktrees and agent window, run from the ticket root",
+    )
+    subplan.add_argument("name")
+    subplan.add_argument(
+        "--repo", action="append", required=True, dest="repos", metavar="REPO"
+    )
+
     subparsers.add_parser("layout", help="apply the dev layout to the current window")
 
     subparsers.add_parser(
@@ -89,6 +98,10 @@ def _dispatch(args: argparse.Namespace) -> None:
             import maintain
 
             maintain.add_repo()
+        case "subplan":
+            import maintain
+
+            maintain.open_subplan(args.name, args.repos)
         case "layout":
             import layout
 
