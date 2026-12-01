@@ -60,9 +60,4 @@ SUMMARY="$(claude -p "$PROMPT" --model sonnet --setting-sources "" --tools "" --
 [[ -n "$SUMMARY" ]] || fail "empty summary"
 printf '%s\n' "$SUMMARY" >"$OUT"
 
-# The click wait runs detached so the oneshot unit finishes when the summary is written.
-NOTIFY_SCRIPT="$(cat <<'EOF'
-if [[ "$(notify-send -u critical -A default=Open "$1" "$2")" == "default" ]]; then xdg-open "$2"; fi
-EOF
-)"
-systemd-run --user --collect --quiet --unit "claude-weekly-notify-${LAST_MONDAY}" bash -c "$NOTIFY_SCRIPT" _ "Weekly summary ${WEEK}" "$OUT"
+omarchy notification send -u critical "Weekly summary ${WEEK}" "$OUT" --exec omarchy-launch-editor "$OUT"

@@ -31,6 +31,8 @@ o.bind("SUPER + SHIFT + E", "Gmail", { webapp = "https://mail.google.com/mail/",
 hl.unbind("SUPER + SHIFT + S") -- quattro default: Google Maps (preinstall-only)
 o.bind("SUPER + SHIFT + S", "Slack", { focus = "^Slack$", launch = "slack.desktop" })
 
+o.rebind("SUPER + SHIFT + P", "Unapproved PRs", { focus = "^prwatch$", launch = "prwatch open" })
+
 hl.unbind("SUPER + SHIFT + SLASH")
 o.bind("SUPER + SHIFT + SLASH", "Passwords", { launch = "bitwarden" })
 

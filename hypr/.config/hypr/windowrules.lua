@@ -13,6 +13,9 @@
 -- a Bitwarden tab is in front. Only the popout is born with this title.
 o.window({ initial_title = "^Bitwarden( .*)?$" }, { float = true, size = { 500, 706 } })
 
+o.window("^prwatch$", { float = true, center = true, size = { 900, 520 } })
+o.transparent_window("^prwatch$")
+
 -- Omarchy's browser tag matches "Vivaldi-stable" case-sensitively and misses this class.
 o.window("^vivaldi-stable$", { tag = "-default-opacity", opacity = "1.0 0.985" })
 
