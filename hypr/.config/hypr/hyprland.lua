@@ -10,6 +10,10 @@ dofile((os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/boo
 -- keeping core window-manager bindings:
 -- omarchy_preinstalled_bindings = false
 
+package.preload["default.hypr.monitor-workspaces"] = function()
+  return require("hypr.global-workspaces")
+end
+
 -- Load Omarchy defaults.
 require("default.hypr.omarchy")
 
