@@ -217,11 +217,11 @@ def remove(repo_root: Path, path: Path) -> str | None:
 
 def delete_branch(repo_root: Path, branch: str, *, force: bool = False) -> str | None:
     """Delete a branch, returning git's own message when it refuses."""
-    in_base = (
-        _git(
-            repo_root, "merge-base", "--is-ancestor", branch, base_ref(repo_root)
-        ).returncode
-        == 0
+    # A squash or rebase merge leaves the branch outside the base's history, so
+    # a commit counts as merged once the base holds an equivalent patch.
+    cherry = _git(repo_root, "cherry", base_ref(repo_root), branch)
+    in_base = cherry.returncode == 0 and not any(
+        line.startswith("+") for line in cherry.stdout.splitlines()
     )
     result = _git(
         repo_root,
