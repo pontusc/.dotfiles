@@ -104,16 +104,12 @@ def queue(
 
 
 def _move_notes(source: Path, target: Path) -> None:
-    """Move everything but checkouts, a subplan directory keeps its own in place."""
+    """Move everything but the checkouts."""
     target.mkdir()
-    subplans = layout.subplans(source)
     for entry in source.iterdir():
         if entry.name == layout.AGENT_CONFIG_LINK or worktree.is_checkout(entry):
             continue
-        if entry.name in subplans:
-            _move_notes(entry, target / entry.name)
-        else:
-            shutil.move(entry, target / entry.name)
+        shutil.move(entry, target / entry.name)
 
 
 def schedule(job: Path) -> None:

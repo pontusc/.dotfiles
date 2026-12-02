@@ -45,7 +45,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subplan = subparsers.add_parser(
         "subplan",
-        help="give a subplan its worktrees and agent window, run from the ticket root",
+        help="give a subplan its worktrees and its own session, run from the ticket root",
     )
     subplan.add_argument("name")
     subplan.add_argument(

@@ -66,17 +66,14 @@ def _prepare_worktree(
     repo_name: str,
     workspace_config: config.Config,
     branch: str,
-    session: str,
-    subplan: str | None,
+    root: Path,
     progress: ui.Progress,
 ) -> _Resolved:
-    work_root = workspace_config.settings.work_root
-    repo_root = work_root / repo_name
-    path = worktree.path_for(work_root, session, repo_name, subplan)
+    repo_root = workspace_config.settings.work_root / repo_name
+    path = root / repo_name
     warnings: list[str] = []
     if path.is_dir():
-        # The path is derived from the branch name, so an existing one is
-        # only ours to reuse when it really is that branch's worktree.
+        # An existing path is only ours to reuse when it is that branch's worktree.
         checked_out = worktree.branch_at(path)
         if checked_out != branch:
             failure = f"{path} is on {checked_out or 'no branch'}, expected {branch}"
@@ -109,12 +106,10 @@ def _prepare_worktree(
 def prepare_windows(
     repos: list[str],
     workspace_config: config.Config,
-    session_ticket: ticket.Ticket,
-    session: str,
-    subplan: str | None = None,
+    branch: str,
+    root: Path,
 ) -> Prepared:
-    """Resolve each repo to the path its window opens at, per-repo failures apart."""
-    branch = session_ticket.branch
+    """Resolve each repo to its worktree on branch below root, per-repo failures apart."""
     with ui.Progress(repos) as progress, ThreadPoolExecutor() as pool:
         resolved = list(
             pool.map(
@@ -122,8 +117,7 @@ def prepare_windows(
                     repo_name,
                     workspace_config,
                     branch,
-                    session,
-                    subplan,
+                    root,
                     progress,
                 ),
                 repos,
@@ -134,11 +128,6 @@ def prepare_windows(
         failures=[item.failure for item in resolved if item.failure is not None],
         warnings=[item.warning for item in resolved if item.warning is not None],
     )
-
-
-def _configure_window(window_id: str, spec: WindowSpec) -> None:
-    tmux.set_window_option(window_id, "@worktree", str(spec.path))
-    layout.arrange_side(window_id, spec.path, "nvim")
 
 
 def ensure_windows(
@@ -164,19 +153,18 @@ def ensure_windows(
     if not tmux.session_exists(session):
         layout.start_agent(
             tmux.start_session(session, layout.AGENT_WINDOW, agent_dir),
-            session,
             agent_dir,
             ticket_plugin=ticket_config,
         )
     elif tmux.find_window_by_name(session, layout.AGENT_WINDOW) is None:
         layout.start_agent(
             tmux.new_window(session, layout.AGENT_WINDOW, agent_dir),
-            session,
             agent_dir,
             ticket_plugin=ticket_config,
         )
     for spec in pending:
-        _configure_window(tmux.new_window(session, spec.repo, spec.path), spec)
+        window_id = tmux.new_window(session, spec.repo, spec.path)
+        tmux.set_window_option(window_id, "@worktree", str(spec.path))
     return skipped
 
 
@@ -296,11 +284,13 @@ def materialize_workspace(repos: list[str], *, scratch: bool) -> None:
     session_ticket = _resolve_ticket(repos, workspace_config.settings, scratch=scratch)
     if session_ticket is None:
         return
-    session = session_ticket.session_name
+    session = session_ticket.session_name(workspace_config.settings.ticket_prefix)
     # Checked before prepare_windows: a name tmux rejects would otherwise leave
     # the freshly created branches and worktrees behind.
     tmux.validate_session_name(session)
-    ticket_root = worktree.ticket_dir(workspace_config.settings.work_root, session)
+    ticket_root = worktree.ticket_dir(
+        workspace_config.settings.work_root, session_ticket.directory
+    )
     if "/" in session:
         raise WorkspaceError(
             f"'{session}' has a '/', its directory would nest inside another session's"
@@ -310,10 +300,14 @@ def materialize_workspace(repos: list[str], *, scratch: bool) -> None:
             f"session {session} is already open as a"
             f" {'ticket' if scratch else 'scratch'} session"
         )
+    if tmux.session_exists(session) and tmux.session_option(session, "@ticket_key") != (
+        session_ticket.key or ""
+    ):
+        raise WorkspaceError(f"session {session} is already open for something else")
     if scratch and layout.is_ticket_root(ticket_root):
         raise WorkspaceError(f"{ticket_root} is a ticket root, not a scratch one")
     specs, failures, warnings = prepare_windows(
-        repos, workspace_config, session_ticket, session
+        repos, workspace_config, session_ticket.branch, ticket_root
     )
     if failures and not specs:
         raise WorkspaceError("no repo could be prepared:\n  " + "\n  ".join(failures))

@@ -46,19 +46,12 @@ def base_ref(repo_root: Path) -> str:
     return "HEAD"
 
 
-def ticket_dir(work_root: Path, session: str) -> Path:
-    return work_root / TICKETS_DIR / session
+def ticket_dir(work_root: Path, directory: str) -> Path:
+    return work_root / TICKETS_DIR / directory
 
 
 def is_checkout(path: Path) -> bool:
     return (path / ".git").exists()
-
-
-def path_for(
-    work_root: Path, session: str, repo_name: str, subplan: str | None = None
-) -> Path:
-    root = ticket_dir(work_root, session)
-    return (root / subplan if subplan else root) / repo_name
 
 
 def main_repo_root(path: Path) -> Path | None:
@@ -165,6 +158,14 @@ def copy_into(repo_root: Path, path: Path, relative: str) -> str | None:
 def branch_at(path: Path) -> str | None:
     """The branch checked out at path, or None if it is not a git checkout."""
     result = _git(path, "rev-parse", "--abbrev-ref", "HEAD")
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
+def branch_head(repo_root: Path, branch: str) -> str | None:
+    """The commit a local branch points at, or None when the repo has no such branch."""
+    result = _git(repo_root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}")
     if result.returncode != 0:
         return None
     return result.stdout.strip() or None

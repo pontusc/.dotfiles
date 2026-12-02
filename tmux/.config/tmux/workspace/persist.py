@@ -1,7 +1,7 @@
 """Save and restore the workspace's tmux tags across server restarts.
 
 tmux-resurrect brings sessions and windows back but drops every user option,
-so the tags (@slot, @ticket_key, @ticket_slug, @scratch, @worktree) are mirrored to a
+so the tags (@slot, @ticket_key, @ticket_slug, @scratch, @subplan, @worktree) are mirrored to a
 state file on each resurrect save and reapplied by session and window name
 after a restore.
 """
@@ -28,6 +28,7 @@ class SessionState(TypedDict, total=False):
     ticket_key: str
     ticket_slug: str
     scratch: bool
+    subplan: str
     worktrees: StoredWorktrees
 
 
@@ -43,6 +44,8 @@ def _session_state(
         entry["ticket_slug"] = info.ticket_slug
     if info.scratch:
         entry["scratch"] = True
+    if info.subplan:
+        entry["subplan"] = info.subplan
     worktrees = [(window.name, str(window.path)) for window in windows if window.tagged]
     if worktrees:
         entry["worktrees"] = worktrees
@@ -131,6 +134,9 @@ def restore_state() -> None:
             updates.append(tmux.SessionOptionUpdate(info.name, "@ticket_slug", slug))
         if entry.get("scratch") and not info.scratch:
             updates.append(tmux.SessionOptionUpdate(info.name, "@scratch", "1"))
+        subplan = entry.get("subplan")
+        if subplan and not info.subplan:
+            updates.append(tmux.SessionOptionUpdate(info.name, "@subplan", subplan))
         updates += _worktree_updates(
             snapshot.windows[info.name], entry.get("worktrees", [])
         )

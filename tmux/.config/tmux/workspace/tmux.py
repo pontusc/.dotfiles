@@ -23,7 +23,7 @@ _BATCH_SEPARATOR = "\x1f"
 # The free-text field goes last, it may hold anything but a tab.
 _SESSION_FORMAT = (
     "#{session_id}\t#{session_created}\t#{@slot}\t#{@ticket_key}\t#{@ticket_slug}"
-    "\t#{@scratch}\t#{session_name}"
+    "\t#{@scratch}\t#{@subplan}\t#{session_name}"
 )
 _WINDOW_FORMAT = (
     "#{window_id}\t#{@claude}\t#{@worktree}\t#{pane_current_path}\t#{window_name}"
@@ -51,6 +51,7 @@ class SessionInfo(NamedTuple):
     ticket_key: str
     ticket_slug: str
     scratch: bool
+    subplan: str
 
 
 class Snapshot(NamedTuple):
@@ -60,9 +61,11 @@ class Snapshot(NamedTuple):
 
 
 class SessionOptionUpdate(NamedTuple):
+    """value None unsets the option."""
+
     session: str
     option: str
-    value: str
+    value: str | None
 
 
 class WindowOptionUpdate(NamedTuple):
@@ -156,8 +159,8 @@ def _batch(*commands: Sequence[str]) -> list[list[str]]:
 
 
 def _parse_session(line: str) -> SessionInfo:
-    session_id, created, slot, ticket_key, ticket_slug, scratch, name = line.split(
-        "\t", 6
+    session_id, created, slot, ticket_key, ticket_slug, scratch, subplan, name = (
+        line.split("\t", 7)
     )
     return SessionInfo(
         session_id=session_id,
@@ -167,6 +170,7 @@ def _parse_session(line: str) -> SessionInfo:
         ticket_key=ticket_key,
         ticket_slug=ticket_slug,
         scratch=bool(scratch),
+        subplan=subplan,
     )
 
 
@@ -287,24 +291,6 @@ def new_window(session: str, name: str, cwd: Path) -> str:
     )
 
 
-def insert_window(after_window_id: str, name: str, cwd: Path) -> str:
-    """Add a window right after another, leaving the focus alone, returning its id."""
-    return _output_checked(
-        "new-window",
-        "-d",
-        "-a",
-        "-t",
-        after_window_id,
-        "-n",
-        name,
-        "-c",
-        str(cwd),
-        "-P",
-        "-F",
-        "#{window_id}",
-    )
-
-
 def focus_session(session: str) -> None:
     _run("switch-client", "-t", _session_target(session))
 
@@ -362,8 +348,11 @@ def set_options(updates: Sequence[SessionOptionUpdate | WindowOptionUpdate]) -> 
             "set-option",
             "-t",
             _session_target(update.session),
-            update.option,
-            update.value,
+            *(
+                ["-u", update.option]
+                if update.value is None
+                else [update.option, update.value]
+            ),
         ]
         for update in updates
     ]

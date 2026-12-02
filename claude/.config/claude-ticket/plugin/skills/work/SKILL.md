@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Without `plan.md` in the current directory, stop. The operator reviews the spec and runs `/ticket:plan`.
 
-A `plan.md` that lists subplans has no phases. Stop and name the subplan windows, each subplan runs `/ticket:work` in its own.
+A `plan.md` that lists subplans has no phases. Stop and name the subplans, each runs `/ticket:work` in its own tmux session.
 
 Read `plan.md` and the phase file to run: phase N when the user names it, otherwise the phase whose Outcome in `plan.md` is `None yet.` When that phase has no file yet, invoke `ticket:plan` first.
 

@@ -103,12 +103,12 @@ The first plan of a ticket asks one AskUserQuestion before anything is written: 
 
 With subplans:
 
-- A subplan name is lowercase letters, digits and hyphens, never a repo name, `agent`, or the part after `<KEY>/` of the branch the ticket root's worktrees are on. It names the subplan's directory in the ticket root, its branch `<KEY>/<name>` and its window.
+- A subplan name is lowercase letters, digits and hyphens, never a repo name, the part after `<KEY>/` of the branch the ticket root's worktrees are on, or the name of a subplan this ticket already closed. It names the subplan's directory in the ticket root, its branch `<KEY>/<name>` and its claude session `<KEY>-<name>`.
 - `plan.md` in the ticket root is the index below. It has no phases and no phase files.
 - `<name>/spec.md` holds that subplan's share of `spec.md`, in the same sections. `spec-context.md` stays whole in the ticket root.
 - `<name>/plan.md` and `<name>/phase-1.md` follow the structure above, their headings carrying `<KEY> <name>` for `<KEY>`. Every subplan has its first phase detailed now, so its session only has to start work. The structure choices of all subplans go in one AskUserQuestion, and the reviewer checks every subplan.
-- Then each subplan is opened from the ticket root, one subplan per Bash call: `~/.config/tmux/workspace/main.py subplan <name> --repo <repo>`, `--repo` repeated for each repo the subplan changes. It cuts the worktrees under `<name>/` and opens the subplan's window. Never create a worktree or a branch any other way. A failure is reported, never worked around.
-- The reply ends with this line: Next step: the operator runs `/ticket:work` in each subplan window. Nothing runs until then.
+- Then each subplan is opened from the ticket root, one subplan per Bash call: `~/.config/tmux/workspace/main.py subplan <name> --repo <repo>`, `--repo` repeated for each repo the subplan changes. It cuts the worktrees at `<name>/<repo>` and opens the subplan's own tmux session, and prints that session's name. Never create a worktree or a branch any other way. A failure is reported, never worked around.
+- The reply ends with this line: Next step: the operator runs `/ticket:work` in each subplan session, naming the sessions. Nothing runs until then.
 
 ```markdown
 # <KEY> plan

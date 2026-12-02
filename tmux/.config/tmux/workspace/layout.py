@@ -10,6 +10,7 @@ from errors import WorkspaceError
 AGENT_WINDOW = "agent"
 AGENT_CONFIG_DIR = Path.home() / ".config" / "claude-ticket"
 AGENT_CONFIG_LINK = ".claude"
+ARCHIVES_DIR = ".archives"
 
 
 def link_agent_config(ticket_root: Path) -> None:
@@ -26,7 +27,7 @@ def is_ticket_root(path: Path) -> bool:
 
 
 def subplans(ticket_root: Path) -> list[str]:
-    """The subplan directories of a ticket root, each carries the agent config link."""
+    """The open subplans of a ticket root, each directory carries the agent config link."""
     if not ticket_root.is_dir():
         return []
     return sorted(
@@ -68,19 +69,11 @@ def arrange(window_id: str, cwd: Path, agent: Sequence[str]) -> None:
     tmux.select_pane(window_id, "up")
 
 
-def arrange_side(window_id: str, cwd: Path, command: str) -> None:
-    """Two panes: the command on the left, a terminal taking 40 percent on the right."""
-    tmux.split_window(window_id, cwd, horizontal=True, size="40%")
-    tmux.select_pane(window_id, "left")
-    tmux.send_keys(window_id, command)
-
-
-def start_agent(
-    window_id: str, session: str, cwd: Path, *, ticket_plugin: bool
-) -> None:
-    """An agent beside a terminal, in the ticket directory or a subplan's."""
-    arrange_side(
-        window_id, cwd, shlex.join(claude_command(session, ticket_plugin=ticket_plugin))
+def start_agent(window_id: str, directory: Path, *, ticket_plugin: bool) -> None:
+    """Start the agent of the ticket directory or subplan directory the window is in."""
+    tmux.send_keys(
+        window_id,
+        shlex.join(claude_command(agent_name(directory), ticket_plugin=ticket_plugin)),
     )
 
 

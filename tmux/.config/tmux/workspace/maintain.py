@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import string
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
@@ -23,18 +24,29 @@ _CACHE_DIRS = ("__pycache__", ".ruff_cache")
 _SUBPLAN_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
-def _session_ticket(
-    session: str, pattern: re.Pattern[str], *, scratch: bool
-) -> ticket.Ticket | None:
-    key = tmux.session_option(session, "@ticket_key")
-    slug = tmux.session_option(session, "@ticket_slug")
-    if not slug and not scratch and pattern.fullmatch(session):
+def _read_ticket(session: str, settings: config.Settings) -> ticket.Ticket | None:
+    return ticket.from_session(
+        session,
+        tmux.session_option(session, "@ticket_key") or None,
+        tmux.session_option(session, "@ticket_slug") or None,
+        settings.ticket_pattern,
+        settings.ticket_prefix,
+        scratch=tmux.is_scratch(session),
+        subplan=tmux.session_option(session, "@subplan") or None,
+    )
+
+
+def _session_ticket(session: str, settings: config.Settings) -> ticket.Ticket | None:
+    """The session's ticket, asking for the slug a hand-made ticket session lacks."""
+    if (
+        not tmux.session_option(session, "@ticket_slug")
+        and not tmux.is_scratch(session)
+        and settings.ticket_pattern.fullmatch(session)
+    ):
         slug = ui.prompt_line(f"Slug for {session} ❯ ").strip()
         if slug:
             tmux.set_session_option(session, "@ticket_slug", slug)
-    return ticket.from_session(
-        session, key or None, slug or None, pattern, scratch=scratch
-    )
+    return _read_ticket(session, settings)
 
 
 def add_repo() -> None:
@@ -59,119 +71,114 @@ def add_repo() -> None:
     )
     if choice is None:
         return
-    scratch = tmux.is_scratch(session)
-    session_ticket = _session_ticket(
-        session, workspace_config.settings.ticket_pattern, scratch=scratch
-    )
+    session_ticket = _session_ticket(session, workspace_config.settings)
     if session_ticket is None:
         raise WorkspaceError(f"session {session} has no branch to add a worktree on")
+    root = worktree.ticket_dir(work_root, session_ticket.directory)
     specs, failures, warnings = compose.prepare_windows(
-        [compose.row_name(choice)], workspace_config, session_ticket, session
+        [compose.row_name(choice)], workspace_config, session_ticket.branch, root
     )
     if failures:
         raise WorkspaceError("\n".join(failures))
     skipped = compose.ensure_windows(
-        session,
-        specs,
-        worktree.ticket_dir(work_root, session),
-        ticket_config=not scratch,
+        session, specs, root, ticket_config=not tmux.is_scratch(session)
     )
     persist.save_state()
     if skipped or warnings:
         ui.notice("\n".join(skipped + warnings))
 
 
+def _subplan_letter(key: str, name: str) -> str:
+    """The letter of the subplan's live session, or the first one the ticket has free."""
+    taken = {
+        info.subplan: info.ticket_slug
+        for info in tmux.snapshot().sessions
+        if info.ticket_key == key and info.subplan
+    }
+    for letter, slug in taken.items():
+        if slug == name:
+            return letter
+    free = sorted(set(string.ascii_uppercase) - set(taken))
+    if not free:
+        raise WorkspaceError(f"{key} has no subplan letter left")
+    return free[0]
+
+
 def open_subplan(name: str, repos: list[str]) -> None:
-    """Give a subplan its worktrees and its agent window, from the ticket root."""
+    """Give a subplan its worktrees and its own session, from the ticket root."""
     ticket_root = Path.cwd()
     workspace_config = config.load()
     settings = workspace_config.settings
-    session = ticket_root.name
+    key = ticket_root.name
     if (
         not layout.is_ticket_root(ticket_root)
-        or worktree.ticket_dir(settings.work_root, session).resolve() != ticket_root
+        or not settings.ticket_pattern.fullmatch(key)
+        or worktree.ticket_dir(settings.work_root, key).resolve() != ticket_root
     ):
         raise WorkspaceError("subplan: run from a ticket root")
-    if not tmux.session_exists(session):
-        raise WorkspaceError(f"no tmux session {session}")
-    key = tmux.session_option(session, "@ticket_key") or session
-    if not settings.ticket_pattern.fullmatch(key):
-        raise WorkspaceError(f"session {session} is not a ticket session")
     discovered = repo.discover(settings.work_root)
-    reserved = {layout.AGENT_WINDOW, tmux.session_option(session, "@ticket_slug")}
-    if not _SUBPLAN_NAME.fullmatch(name) or name in discovered or name in reserved:
+    branch = f"{key}/{name}"
+    if (
+        not _SUBPLAN_NAME.fullmatch(name)
+        or name in discovered
+        or any(
+            worktree.branch_at(ticket_root / repo_name) == branch
+            for repo_name in discovered
+            if worktree.is_checkout(ticket_root / repo_name)
+        )
+    ):
         raise WorkspaceError(
             f"'{name}' cannot be a subplan name: lowercase letters, digits and"
-            f" hyphens, never a repo name, '{layout.AGENT_WINDOW}' or the ticket's"
-            " own branch slug"
+            " hyphens, never a repo name or the ticket's own branch slug"
         )
+    if (ticket_root / layout.ARCHIVES_DIR / name).exists():
+        raise WorkspaceError(f"subplan {name} of {key} is already closed")
     unknown = sorted(set(repos) - set(discovered))
     if unknown:
         raise WorkspaceError(f"not a discovered repo: {', '.join(unknown)}")
+    letter = _subplan_letter(key, name)
+    session = ticket.Ticket(key=key, slug=name, subplan=letter).session_name(
+        settings.ticket_prefix
+    )
+    if tmux.session_exists(session) and (
+        tmux.session_option(session, "@ticket_key") != key
+        or tmux.session_option(session, "@ticket_slug") != name
+    ):
+        raise WorkspaceError(f"session {session} is already open as something else")
     subplan_root = ticket_root / name
-    agents = _agent_windows(session, ticket_root)
-    if not agents:
-        raise WorkspaceError(
-            f"session {session} has no agent window to place {name} after"
-        )
-    # Linked before any worktree exists: the link is what makes cleanup see a
-    # subplan's worktrees, so a half-made subplan must already carry it.
     layout.link_agent_config(subplan_root)
     specs, failures, warnings = compose.prepare_windows(
-        repos,
-        workspace_config,
-        ticket.Ticket(key=key, slug=name),
-        session,
-        subplan=name,
+        repos, workspace_config, branch, subplan_root
     )
     if failures:
         raise WorkspaceError("\n".join(failures))
-    if all(window.name != name for window in agents):
-        layout.start_agent(
-            tmux.insert_window(agents[-1].window_id, name, subplan_root),
-            layout.agent_name(subplan_root),
-            subplan_root,
-            ticket_plugin=True,
-        )
-    print(f"{name}: agent window open on {', '.join(spec.repo for spec in specs)}")
-    for warning in warnings:
-        print(warning)
-
-
-def _agent_windows(session: str, ticket_root: Path) -> list[tmux.SessionWindow]:
-    """The agent window and the subplan agent windows, in window order."""
-    names = {layout.AGENT_WINDOW, *layout.subplans(ticket_root)}
-    return [
-        window
-        for window in tmux.session_windows(session)
-        if not window.tagged and window.name in names
-    ]
+    skipped = compose.ensure_windows(session, specs, subplan_root, ticket_config=True)
+    tmux.set_session_option(session, "@ticket_key", key)
+    tmux.set_session_option(session, "@ticket_slug", name)
+    tmux.set_session_option(session, "@subplan", letter)
+    persist.save_state()
+    print(f"{name}: session {session} open on {', '.join(spec.repo for spec in specs)}")
+    for line in [*warnings, *skipped]:
+        print(line)
 
 
 class _Candidate(NamedTuple):
     label: str
     path: Path
-    window_id: str | None
+    window_id: str
 
 
-def _candidates(session: str, ticket_root: Path) -> list[_Candidate]:
-    """What the session may close: its tagged windows, then the subplan worktrees.
+def _candidates(session: str) -> list[_Candidate]:
+    """What the session may close: its tagged windows.
 
     Only @worktree-tagged windows are the tool's to close, a hand-made window
-    that happens to sit in a repo is not. A subplan worktree has no window.
+    that happens to sit in a repo is not.
     """
-    found = [
+    return [
         _Candidate(window.name, window.path, window.window_id)
         for window in tmux.session_windows(session)
         if window.tagged
     ]
-    for name in layout.subplans(ticket_root):
-        found += [
-            _Candidate(f"{name}/{entry.name}", entry, None)
-            for entry in sorted((ticket_root / name).iterdir())
-            if not entry.is_symlink() and worktree.is_checkout(entry)
-        ]
-    return found
 
 
 def _stray_checkouts(entries: list[Path], known: set[str]) -> list[str]:
@@ -190,14 +197,13 @@ def _stray_checkouts(entries: list[Path], known: set[str]) -> list[str]:
     return sorted(found)
 
 
-def _prune_subplans(ticket_root: Path, names: list[str]) -> None:
-    """Drop the subplan directories that hold nothing but the agent config link."""
-    for name in names:
-        subplan_root = ticket_root / name
-        link = subplan_root / layout.AGENT_CONFIG_LINK
-        if all(entry == link for entry in subplan_root.iterdir()):
-            link.unlink(missing_ok=True)
-            subplan_root.rmdir()
+def _loose(ticket_root: Path) -> list[Path]:
+    """What a ticket root holds besides the tool's own link and caches."""
+    return [
+        entry
+        for entry in ticket_root.iterdir()
+        if entry.name not in (layout.AGENT_CONFIG_LINK, *_CACHE_DIRS)
+    ]
 
 
 def _delete_branch(repo_root: Path, branch: str) -> str:
@@ -215,11 +221,7 @@ def _remove_ticket_root(ticket_root: Path) -> str:
     A checkout is never deleted here, it may be a worktree whose window is
     already gone.
     """
-    leftovers = [
-        entry
-        for entry in ticket_root.iterdir()
-        if entry.name not in (layout.AGENT_CONFIG_LINK, *_CACHE_DIRS)
-    ]
+    leftovers = _loose(ticket_root)
     names = ", ".join(sorted(entry.name for entry in leftovers))
     if _stray_checkouts(leftovers, set()):
         return f"{ticket_root.name}: kept, {names} still present"
@@ -229,14 +231,57 @@ def _remove_ticket_root(ticket_root: Path) -> str:
     return f"{ticket_root.name}: ticket directory removed"
 
 
-def _archive_target(session: str, settings: config.Settings) -> tuple[str, Path] | None:
+def _archive_subplan(session: str, subplan_root: Path) -> str:
+    """Move a subplan whose worktrees are gone into the ticket root's archives.
+
+    Its branches stay, the close of the ticket reports and deletes them.
+    """
+    name = subplan_root.name
+    if not subplan_root.is_dir():
+        return f"{name}: already closed"
+    strays = _stray_checkouts([subplan_root], set())
+    if strays:
+        return f"{name}: kept, {', '.join(strays)} is a worktree without a window"
+    target = subplan_root.parent / layout.ARCHIVES_DIR / name
+    if target.exists():
+        return f"{name}: kept, {target} is taken"
+    _close_agent_windows(session)
+    (subplan_root / layout.AGENT_CONFIG_LINK).unlink(missing_ok=True)
+    target.parent.mkdir(exist_ok=True)
+    shutil.move(subplan_root, target)
+    return f"{name}: moved to {layout.ARCHIVES_DIR}/{name}, branches kept"
+
+
+def _archived_worktrees(
+    key: str, ticket_root: Path, work_root: Path, discovered: list[str]
+) -> list[archive.Worktree]:
+    """The branches of the ticket's closed subplans, as worktrees that are gone."""
+    archives = ticket_root / layout.ARCHIVES_DIR
+    if not archives.is_dir():
+        return []
+    found: list[archive.Worktree] = []
+    for subplan in sorted(entry.name for entry in archives.iterdir()):
+        branch = f"{key}/{subplan}"
+        for name in discovered:
+            head = worktree.branch_head(work_root / name, branch)
+            if head is not None:
+                found.append(
+                    archive.Worktree(
+                        repo=name,
+                        repo_root=str(work_root / name),
+                        path=str(ticket_root / subplan / name),
+                        branch=branch,
+                        head=head,
+                    )
+                )
+    return found
+
+
+def _archive_target(
+    key: str | None, settings: config.Settings, ticket_root: Path
+) -> tuple[str, Path] | None:
     """The ticket key and archive repo when this session's close is archived."""
-    if settings.archive_root is None or tmux.is_scratch(session):
-        return None
-    key = tmux.session_option(session, "@ticket_key") or session
-    if not settings.ticket_pattern.fullmatch(key):
-        return None
-    if not worktree.ticket_dir(settings.work_root, session).is_dir():
+    if settings.archive_root is None or key is None or not ticket_root.is_dir():
         return None
     if not (settings.archive_root / ".git").exists():
         raise WorkspaceError(
@@ -250,9 +295,10 @@ def _start_archive(
     session: str,
     key: str,
     archive_root: Path,
-    work_root: Path,
+    ticket_root: Path,
     planned: list[archive.Worktree],
-    windows: list[str | None],
+    windows: list[str],
+    archived: list[archive.Worktree],
     blocked: bool,
 ) -> str | None:
     """Schedule the archive and close the windows, or say why not.
@@ -261,13 +307,9 @@ def _start_archive(
     """
     if blocked:
         return f"{key}: archive needs every worktree clean and known, nothing removed"
-    ticket_root = worktree.ticket_dir(work_root, session)
     planned_paths = {entry.path for entry in planned}
     leftovers = [
-        entry
-        for entry in ticket_root.iterdir()
-        if entry.name not in (layout.AGENT_CONFIG_LINK, *_CACHE_DIRS)
-        and str(entry) not in planned_paths
+        entry for entry in _loose(ticket_root) if str(entry) not in planned_paths
     ]
     if not planned and not leftovers:
         return None
@@ -286,19 +328,18 @@ def _start_archive(
         for entry in planned
     ):
         return _close_without_archive(session, key, ticket_root, planned, windows)
-    subplans = layout.subplans(ticket_root)
-    _close_agent_windows(session, ticket_root)
-    job = archive.queue(key, ticket_root, archive_root, tmux.current_client(), planned)
+    _close_agent_windows(session)
+    job = archive.queue(
+        key, ticket_root, archive_root, tmux.current_client(), [*planned, *archived]
+    )
     lines: list[str] = []
     for entry, window_id in zip(planned, windows, strict=True):
         error = worktree.remove(Path(entry.repo_root), Path(entry.path))
         if error:
             lines.append(f"{entry.repo}: {error}, worktree kept")
             continue
-        if window_id is not None:
-            tmux.kill_window(window_id)
+        tmux.kill_window(window_id)
     archive.schedule(job)
-    _prune_subplans(ticket_root, subplans)
     if not any(
         entry.name != layout.AGENT_CONFIG_LINK for entry in ticket_root.iterdir()
     ):
@@ -309,11 +350,12 @@ def _start_archive(
     return "\n".join(lines)
 
 
-def _close_agent_windows(session: str, ticket_root: Path) -> list[str]:
+def _close_agent_windows(session: str) -> list[str]:
     closed: list[str] = []
-    for agent in _agent_windows(session, ticket_root):
-        tmux.kill_window(agent.window_id)
-        closed.append(f"{agent.name}: agent window closed")
+    for window in tmux.session_windows(session):
+        if not window.tagged and window.name == layout.AGENT_WINDOW:
+            tmux.kill_window(window.window_id)
+            closed.append(f"{window.name}: agent window closed")
     return closed
 
 
@@ -322,7 +364,7 @@ def _close_without_archive(
     key: str,
     ticket_root: Path,
     planned: list[archive.Worktree],
-    windows: list[str | None],
+    windows: list[str],
 ) -> str:
     lines = [f"{key}: nothing to archive"]
     for entry, window_id in zip(planned, windows, strict=True):
@@ -330,13 +372,12 @@ def _close_without_archive(
         if error:
             lines.append(f"{entry.repo}: {error}, kept")
             continue
-        if window_id is not None:
-            tmux.kill_window(window_id)
+        tmux.kill_window(window_id)
         result = "removed worktree"
         if entry.branch:
             result += f", {_delete_branch(Path(entry.repo_root), entry.branch)}"
         lines.append(f"{entry.repo}: {result}")
-    _close_agent_windows(session, ticket_root)
+    _close_agent_windows(session)
     lines.append(_remove_ticket_root(ticket_root))
     return "\n".join(lines)
 
@@ -380,16 +421,34 @@ def cleanup_session() -> None:
     if session is None:
         raise WorkspaceError("not inside a tmux session")
     workspace_config = config.load()
-    work_root = workspace_config.settings.work_root
+    settings = workspace_config.settings
+    work_root = settings.work_root
     discovered = repo.discover(work_root)
     repo_roots = {work_root / name for name in discovered}
-    archive_target = _archive_target(session, workspace_config.settings)
+    session_ticket = _read_ticket(session, settings)
+    subplan = session_ticket is not None and session_ticket.subplan is not None
+    agent_root = worktree.ticket_dir(
+        work_root, session_ticket.directory if session_ticket else session
+    )
+    if not subplan and layout.subplans(agent_root):
+        raise WorkspaceError(
+            f"{session} still has open subplans, close each from its own session"
+            f" first: {', '.join(layout.subplans(agent_root))}"
+        )
+    if session_ticket is not None:
+        key = None if subplan else session_ticket.key
+    else:
+        # A hand-made ticket session carries its key in the name and no tags.
+        untagged = not tmux.is_scratch(session) and settings.ticket_pattern.fullmatch(
+            session
+        )
+        key = session if untagged else None
+    archive_target = _archive_target(key, settings, agent_root)
     planned: list[archive.Worktree] = []
-    planned_windows: list[str | None] = []
+    planned_windows: list[str] = []
     removed: list[str] = []
     kept: list[str] = []
-    ticket_root = worktree.ticket_dir(work_root, session)
-    candidates = _candidates(session, ticket_root)
+    candidates = _candidates(session)
     statuses = _statuses(candidates, repo_roots)
     for candidate in candidates:
         label, path, window_id = candidate
@@ -397,8 +456,7 @@ def cleanup_session() -> None:
             if not ui.confirm(f"{label}: close repo root window?"):
                 kept.append(f"{label}: declined, kept")
                 continue
-            if window_id is not None:
-                tmux.kill_window(window_id)
+            tmux.kill_window(window_id)
             removed.append(f"{label}: repo root window closed")
             continue
         if not path.is_dir():
@@ -432,31 +490,36 @@ def cleanup_session() -> None:
         if error:
             kept.append(f"{label}: {error}, kept")
             continue
-        if window_id is not None:
-            tmux.kill_window(window_id)
+        tmux.kill_window(window_id)
         result = "removed worktree"
-        if branch and branch != "HEAD":
+        if branch and branch != "HEAD" and not subplan:
             result += f", {_delete_branch(work_root / owner, branch)}"
         removed.append(f"{label}: {result}")
     outcome = None
     if archive_target is not None:
+        archive_key, archive_root = archive_target
         blocked = len(planned) != sum(
             candidate.path not in repo_roots for candidate in candidates
         )
         outcome = _start_archive(
             session,
-            *archive_target,
-            work_root,
+            archive_key,
+            archive_root,
+            agent_root,
             planned,
             planned_windows,
+            _archived_worktrees(archive_key, agent_root, work_root, discovered),
             blocked,
         )
         if outcome is not None:
             removed.append(outcome)
-    if outcome is None and not _candidates(session, ticket_root):
-        removed += _close_agent_windows(session, ticket_root)
-        if ticket_root.is_dir():
-            removed.append(_remove_ticket_root(ticket_root))
+    if outcome is None and not _candidates(session):
+        if subplan:
+            removed.append(_archive_subplan(session, agent_root))
+        else:
+            removed += _close_agent_windows(session)
+            if agent_root.is_dir():
+                removed.append(_remove_ticket_root(agent_root))
     persist.save_state()
     if removed or kept:
         ui.notice("\n".join(removed + kept))
