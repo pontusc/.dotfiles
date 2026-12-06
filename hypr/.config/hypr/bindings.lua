@@ -105,7 +105,10 @@ o.bind("SUPER + CTRL + J", "Toggle window split", hl.dsp.layout("togglesplit"))
 hl.unbind("SUPER + CTRL + K") -- quattro default: Herdr keybindings menu
 o.bind("SUPER + CTRL + K", "Keybindings", "omarchy-menu-keybindings")
 
-hl.unbind("SUPER + SLASH") -- default: monitor scaling up; disabled, no replacement
+-- default: monitor scaling up and down; disabled, no replacement. Omarchy binds the
+-- slash key by keycode when /etc/vconsole.conf names a layout without a plain slash.
+hl.unbind("SUPER + code:61")
+hl.unbind("SUPER + ALT + code:61")
 
 hl.unbind("SUPER + ALT + TAB") -- default: next window in group
 hl.unbind("SUPER + ALT + SHIFT + TAB") -- default: previous window in group

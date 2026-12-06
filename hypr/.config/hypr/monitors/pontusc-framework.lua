@@ -12,6 +12,9 @@
 -- That state file is re-captured from the live monitor on every clamshell
 -- disable, so it stays correct as long as it agrees with eDP's rule below (1).
 
+-- Display panel changes last only until the next Hyprland reload.
+omarchy_monitor_panel_settings = false
+
 hl.env("GDK_SCALE", "1")
 
 -- Ultrawide first, pinned at 0x0 (never auto): eDP's position is "auto-left",

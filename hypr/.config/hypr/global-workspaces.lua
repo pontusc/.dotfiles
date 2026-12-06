@@ -1,7 +1,21 @@
 -- Stands in for Omarchy's default.hypr.monitor-workspaces so workspace numbers stay global.
 -- Omarchy's tiling bindings call these four functions, keep their names and signatures.
+-- default.hypr.monitor-settings calls identities(): its keys must match what
+-- omarchy-hyprland-monitor-identity prints, which falls back to the description and
+-- then the connector because this module never writes monitors/workspaces state.
 
 local M = { slots = 10 }
+
+function M.identities()
+  local identities = {}
+  for _, monitor in ipairs(hl.get_monitors()) do
+    if not monitor.is_mirror then
+      local description = monitor.description or ""
+      identities[monitor.name] = description ~= "" and description or monitor.name
+    end
+  end
+  return identities
+end
 
 function M.workspace_id(_, slot)
   return slot
