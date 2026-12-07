@@ -29,4 +29,4 @@ Both are slim. One line per fact, no restating between sections or files, nothin
 - Decisions: one line each, the choice and the rejected alternative.
 - Open: questions the conversation did not settle.
 
-The reply ends with the operator's next step: review `spec.md`, then run `/ticket:plan`.
+The reply ends with the operator's next step: review the spec in the review pane, `alt+i`, then run `/ticket:plan`.

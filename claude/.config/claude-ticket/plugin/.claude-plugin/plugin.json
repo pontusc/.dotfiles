@@ -1,1 +1,1 @@
-{ "name": "ticket" }
+{ "name": "ticket", "types": "./types/index.d.ts" }

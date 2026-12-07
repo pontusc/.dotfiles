@@ -16,7 +16,7 @@ A `HANDOFF.md` in the current directory is read at the start, then deleted.
 
 The phase file is the ledger. A rerun or a session after compaction resumes at the first unchecked box and trusts checked boxes and `git log` over memory.
 
-- A box is checked with Edit on its own line, its evidence appended in the same edit, in the same message as the work that produced it. Never a heredoc or a script rewrite of the file.
+- A box is checked with Edit on its own line, its evidence appended in the same edit, in the same message as the work that produced it. Never a heredoc or a script rewrite of the file. The id, title, `Repo:` and `Waits for:` of a task line stay as planned, the review pane is drawn from them.
 - A decision inside the approved scope, a deviation from a task, or a dismissed review finding is one line added with Edit after the last line under Rulings, never a shell append: `- Ruling: <decision>. Why: <reason>. Cost if wrong: <cost>.` Rulings are never edited after the fact, a reversal is a new Ruling.
 - A Ruling decides how, inside what `spec.md` states or plainly implies. A decision that contradicts `spec.md`, or adds behaviour it neither states nor implies, is never a Ruling. It is one AskUserQuestion, and the answer lands in `spec.md` before that work goes on. Work that does not depend on the answer continues.
 

@@ -1,0 +1,62 @@
+grid-columns: 2
+horizontal-gap: 24
+
+classes: {
+  done: {style: {fill: "#2d3b2f"; stroke: "#6c7086"; font-color: "#a6adc8"; border-radius: 8}}
+  active: {style: {fill: "#5a4a1e"; stroke: "#f9e2af"; font-color: "#cdd6f4"; border-radius: 8}}
+  open: {style: {fill: "#313244"; stroke: "#6c7086"; font-color: "#cdd6f4"; border-radius: 8}}
+  operator: {style: {fill: "#45303a"; stroke: "#6c7086"; font-color: "#cdd6f4"; border-radius: 8}}
+  phase: {style: {fill: transparent; stroke: "#6c7086"; font-color: "#cdd6f4"; border-radius: 8}}
+  phase-active: {style: {fill: transparent; stroke: "#f9e2af"; font-color: "#cdd6f4"; border-radius: 8}}
+  subplan: {style: {fill: transparent; stroke: "#585b70"; stroke-dash: 4; font-color: "#cdd6f4"; border-radius: 8}}
+}
+
+workers: "workers: queue workers on their own pool" {
+  class: subplan
+  grid-columns: 1
+  p1: "✔ Phase 1: worker pool exists in staging · infra" {
+    class: phase
+    grid-columns: 1
+    none: "not detailed" {class: done}
+  }
+  p2: "▶ Phase 2: workers scheduled onto the pool in staging · api, infra" {
+    class: phase-active
+    grid-columns: 3
+    T1: "✔ T1 toleration and\nnode selector\napi" {class: done}
+    T2: "✔ T2 pool name as\nchart value\napi" {class: done}
+    T5: "◻ T5 staging pool\nminimum 2\ninfra" {class: open}
+    s1: "" {style.opacity: 0}
+    T3: "▶ T3 pool value\nfor staging\napi" {class: active}
+    s2: "" {style.opacity: 0}
+    s3: "" {style.opacity: 0}
+    T4: "◻ T4 sync staging\noperator" {class: operator}
+    s4: "" {style.opacity: 0}
+    T2 -> T3
+    T3 -> T4
+  }
+  p3: "◻ Phase 3: production cut over · api, infra" {
+    class: phase
+    grid-columns: 1
+    none: "not detailed yet" {class: open}
+  }
+  p1 -> p2
+  p2 -> p3
+}
+
+alerts: "alerts: queue depth alert and dashboard" {
+  class: subplan
+  grid-columns: 1
+  p1: "▶ Phase 1: alert rule in staging · monitoring" {
+    class: phase-active
+    grid-columns: 1
+    T1: "✔ T1 queue depth rule\nmonitoring" {class: done}
+    T2: "▶ T2 route to on-call\nmonitoring" {class: active}
+    T1 -> T2
+  }
+  p2: "◻ Phase 2: dashboard panel and production rule · monitoring" {
+    class: phase
+    grid-columns: 1
+    none: "not detailed yet" {class: open}
+  }
+  p1 -> p2
+}

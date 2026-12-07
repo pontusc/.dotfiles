@@ -32,6 +32,10 @@ Use exactly this structure. Text in angle brackets describes what goes there.
 
 - <A few points on what happens here, based on the phases before.>
 
+### Repos
+
+- <A repo the phase changes.>
+
 ### Outcome
 
 None yet.
@@ -51,10 +55,10 @@ The Outcome stays `None yet.` until the phase verdict is VERIFIED. Then it holds
 
 ### Tasks
 
-- [ ] <One unit of work per box. The code, config or command shape it needs sits inline under the box, trimmed to what the implementer would otherwise guess.>
+- [ ] T1 <Title>: <One unit of work per box. The code, config or command shape it needs sits inline under the box, trimmed to what the implementer would otherwise guess.> Repo: <repo>.
   - [ ] <A nested box is a sub-step of the box above it.>
-- [ ] Operator: <a task the operator must run themselves, and why.>
-- [ ] <A task that must wait for another because both touch the same state, root module or lockfile.> Waits for: <the task it waits for>.
+- [ ] T2 Operator: <Title>: <a task the operator must run themselves, and why.>
+- [ ] T3 <Title>: <A task that must wait for another because both touch the same state, root module or lockfile.> Repo: <repo>. Waits for: T1, T2.
 
 ### Test
 
@@ -85,17 +89,25 @@ None yet.
 ### Rulings
 ```
 
+`plan.md` and the phase files are parsed to draw the plan in the review pane, `alt+i` then `2`, where the operator reads it. The operator never reads the files, so the structure above is exact:
+
+- A top level task box starts with its id, `T1` counting up through the phase, then a title of at most six words, then a colon. An Operator task puts `Operator:` between its id and its title. An id is never reused or renumbered, a task added later takes the next free one.
+- `Repo: <repo>.` names the one worktree the task changes. An Operator task or a task that changes no worktree has none.
+- `Waits for: T1, T2.` lists ids of the same phase and nothing else.
+- A nested box has no id.
+- The headings and the `None yet.` of an Outcome are kept letter for letter.
+
 A box is checked only with its evidence on the same line, appended after the text as ` Evidence: <file path, commit SHA, or command and its result>.` A box without evidence stays unchecked. A box checked for the operator's word cites it, ` Evidence: operator confirmed.`
 
 Tasks never commit or push. A phase leaves its changes uncommitted for the operator to review, and a commit comes only from the operator or from their explicit approval.
 
 A phase ships from the ticket branch, the output of `git -C <worktree> branch --show-current`. Shape and Tasks never name or create a branch for the phase, and branch naming is not a structure choice.
 
-The phase being worked on has Goal, Notes and Outcome in `plan.md` and its own phase file. Every later phase has Goal, Notes and an Outcome of `None yet.`, and gains its phase file when its turn comes.
+The phase being worked on has Goal, Notes, Repos and Outcome in `plan.md` and its own phase file. Every later phase has Goal, Notes, Repos and an Outcome of `None yet.`, and gains its phase file when its turn comes.
 
-Before presenting a phase file, a reviewer checks it against `spec.md`, `spec-context.md` and its own Shape. A task list several times the budget, a task that settles a structure choice Shape does not name, a task or Shape line that creates a branch for the phase, a Shape or task line that contradicts `spec.md` or adds behaviour it does not imply, or a phase file over 400 lines, is a finding. Fix its findings first.
+Before presenting a phase file, a reviewer checks it against `spec.md`, `spec-context.md` and its own Shape. A task list several times the budget, a task that settles a structure choice Shape does not name, a task or Shape line that creates a branch for the phase, a Shape or task line that contradicts `spec.md` or adds behaviour it does not imply, a top level task box without an id and title, a `Repo:` or `Waits for:` that departs from the structure, or a phase file over 400 lines, is a finding. Fix its findings first.
 
-When the operator invoked it, the reply ends with this line: Next step: the operator runs `/ticket:work`. Nothing runs until then. With subplans the line under Subplans replaces it.
+When the operator invoked it, the reply ends with this line: Next step: the operator reads the plan in the review pane, `alt+i` then `2`, and runs `/ticket:work`. Nothing runs until then. With subplans the line under Subplans replaces it.
 
 ## Subplans
 
@@ -108,7 +120,7 @@ With subplans:
 - `<name>/spec.md` holds that subplan's share of `spec.md`, in the same sections. `spec-context.md` stays whole in the ticket root.
 - `<name>/plan.md` and `<name>/phase-1.md` follow the structure above, their headings carrying `<KEY> <name>` for `<KEY>`. Every subplan has its first phase detailed now, so its session only has to start work. The structure choices of all subplans go in one AskUserQuestion, and the reviewer checks every subplan.
 - Then each subplan is opened from the ticket root, one subplan per Bash call: `~/.config/tmux/workspace/main.py subplan <name> --repo <repo>`, `--repo` repeated for each repo the subplan changes. It cuts the worktrees at `<name>/<repo>` and opens the subplan's own tmux session, and prints that session's name. Never create a worktree or a branch any other way. A failure is reported, never worked around.
-- The reply ends with this line: Next step: the operator runs `/ticket:work` in each subplan session, naming the sessions. Nothing runs until then.
+- The reply ends with this line: Next step: the operator reads the plan in the review pane, `alt+i` then `2`, and runs `/ticket:work` in each subplan session, naming the sessions. Nothing runs until then.
 
 ```markdown
 # <KEY> plan

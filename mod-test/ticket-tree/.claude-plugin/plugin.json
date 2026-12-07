@@ -1,0 +1,6 @@
+{
+  "name": "ticket-tree",
+  "version": "0.1.0",
+  "description": "Spike: navigate a ticket's spec and plan as a tree and send comments to the session",
+  "types": "./types/index.d.ts"
+}
